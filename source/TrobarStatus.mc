@@ -3,6 +3,8 @@
 using Toybox.Application.Storage;
 using Toybox.WatchUi;
 using Toybox.Lang;
+using Toybox.Time.Gregorian;
+using Toybox.Time;
 
 // Shared status text for the two mandatory AudioContentProviderApp config
 // screens (TrobarSyncConfigView, TrobarPlaybackConfigView) — nothing
@@ -46,7 +48,39 @@ module TrobarStatus {
         if (!TrobarPairing.isPaired()) {
             return "";
         }
-        return WatchUi.loadResource(Rez.Strings.hintCheckWebUi) as Lang.String;
+        return syncText(Time.now().value());
+    }
+
+    // When a sync last finished with no error (trobar-garmin#24). Today's
+    // shows the time only, an earlier one the date too. The track count is a
+    // block of its own (trackCountText), so a date that wraps can't push it
+    // off the screen. `now` is a parameter so a test can fix it.
+    function syncText(now as Lang.Number) as Lang.String {
+        var lastOk = Storage.getValue(TrobarStorageKeys.LAST_SYNC_OK_AT);
+        if (!(lastOk instanceof Lang.Number)) {
+            return WatchUi.loadResource(Rez.Strings.statusNotSyncedYet) as Lang.String;
+        }
+        var at = Gregorian.info(new Time.Moment(lastOk as Lang.Number), Time.FORMAT_MEDIUM);
+        var today = Gregorian.info(new Time.Moment(now), Time.FORMAT_MEDIUM);
+        var when = at.hour.format("%02d") + ":" + at.min.format("%02d");
+        if (at.day != today.day || !at.month.equals(today.month) || at.year != today.year) {
+            when = at.day.toString() + " " + at.month + " " + when;
+        }
+        return Lang.format(WatchUi.loadResource(Rez.Strings.statusSyncedFmt) as Lang.String, [when]);
+    }
+
+    // How many tracks the last good sync left playable, or "" when none is
+    // recorded (not paired, or not synced yet).
+    function trackCountText() as Lang.String {
+        if (!TrobarPairing.isPaired()) {
+            return "";
+        }
+        var count = Storage.getValue(TrobarStorageKeys.TRACK_COUNT);
+        if (!(count instanceof Lang.Number)) {
+            return "";
+        }
+        var fmt = (count as Lang.Number) == 1 ? Rez.Strings.statusOneTrack : Rez.Strings.statusTracksFmt;
+        return Lang.format(WatchUi.loadResource(fmt) as Lang.String, [count]);
     }
 
     // Review feedback (trobar-garmin#21): this asks "is there anything to
@@ -71,6 +105,24 @@ module TrobarStatus {
         }
         if (reason.equals("network")) {
             return WatchUi.loadResource(Rez.Strings.errNetwork) as Lang.String;
+        }
+        if (reason.equals("sync_error")) {
+            return WatchUi.loadResource(Rez.Strings.errSync) as Lang.String;
+        }
+        if (reason.equals("unauthorized")) {
+            return WatchUi.loadResource(Rez.Strings.errUnauthorized) as Lang.String;
+        }
+        if (reason.equals("watch_full")) {
+            return WatchUi.loadResource(Rez.Strings.errWatchFull) as Lang.String;
+        }
+        if (reason.equals("needs_https")) {
+            return WatchUi.loadResource(Rez.Strings.errNeedsHttps) as Lang.String;
+        }
+        if (reason.equals("too_large")) {
+            return WatchUi.loadResource(Rez.Strings.errTooLarge) as Lang.String;
+        }
+        if (reason.equals("needs_mp3")) {
+            return WatchUi.loadResource(Rez.Strings.errNeedsMp3) as Lang.String;
         }
         return WatchUi.loadResource(Rez.Strings.errNotConfigured) as Lang.String;
     }

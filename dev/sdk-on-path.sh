@@ -12,9 +12,7 @@
 # on PATH, so a perfectly working SDK looks absent to a plain shell — which
 # made dev/verify.sh skip its build step on a machine that could build
 # fine. Both verify.sh and run-tests.sh source this so they can never
-# disagree about whether the toolchain is present. CI puts the SDK on PATH
-# itself (the sdk-manager reports the path there), so this is a no-op for
-# it.
+# disagree about whether the toolchain is present. CI installs no SDK.
 #
 # Newest SDK wins when several are installed. sort -V, not sort -r: a plain
 # lexicographic sort puts 7.9.0 above 7.10.0, so the day Garmin ships a

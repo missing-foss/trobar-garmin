@@ -1,0 +1,19 @@
+# SPDX-FileCopyrightText: 2026 missing-foss
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Connect IQ Store beta build: identical to monkey.jungle except for the
+# manifest, because a jungle cannot override the manifest's app id. Keep the
+# two in step; dev/check_beta_manifest.py fails when they differ in anything
+# else. See monkey.jungle for why each line below is there.
+project.manifest = manifest.beta.xml
+
+base.lang.fre = $(base.lang.fre);resources-fre
+
+base.sourcePath = $(base.sourcePath);test
+
+# Tests that describe one watch's build. A test annotated :fenix5plusOnly is
+# compiled for the fenix 5 Plus alone; its mirror, :notFenix5plus, for every
+# other product. A device's own excludeAnnotations replaces the base one.
+base.excludeAnnotations = $(base.excludeAnnotations);fenix5plusOnly
+fenix5plus.excludeAnnotations = notFenix5plus

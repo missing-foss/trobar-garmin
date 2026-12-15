@@ -110,5 +110,14 @@ module TrobarPairing {
         Storage.deleteValue(TrobarStorageKeys.DEVICE_ID);
         Storage.deleteValue(TrobarStorageKeys.DEVICE_NAME);
         Storage.deleteValue(TrobarStorageKeys.LAST_PAIRING_STATUS);
+        // What the syncs of this pairing recorded belongs to it: a new
+        // pairing, perhaps to another server or person, starts with none, so
+        // its first sync isn't held back by the old one's gap, and the status
+        // screen doesn't show the old one's time and tracks.
+        Storage.deleteValue(TrobarStorageKeys.LAST_SYNC_OK_AT);
+        Storage.deleteValue(TrobarStorageKeys.TRACK_COUNT);
+        Storage.deleteValue(TrobarStorageKeys.LEGACY_MANUAL_SYNC_REQUESTED);
+        Storage.deleteValue(TrobarStorageKeys.LAST_SYNC_AT);
+        Storage.deleteValue(TrobarStorageKeys.LAST_SYNC_STATUS);
     }
 }

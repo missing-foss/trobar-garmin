@@ -30,8 +30,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Version consistency (VERSION vs manifest.xml)
-        # Needs neither Java nor the SDK, so it runs first — a mismatch
-        # fails in seconds instead of after the SDK fetch + full compile.
+        # Needs neither Java nor the SDK; no step here does (see the top of
+        # this file), so the job installs neither.
         # VERSION is the human-facing release marker; manifest.xml's own
         # version="..." attribute is Connect IQ Store-submission metadata
         # (confirmed by testing: it does NOT get compiled into a sideloaded
@@ -47,11 +47,6 @@ jobs:
           if [ "$version_file" != "$manifest_version" ]; then
             echo "::error::VERSION ($version_file) and manifest.xml version= ($manifest_version) disagree"; exit 1
           fi
-      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
-        with:
-          distribution: temurin
-          java-version: "17"
-
       # The SDK build and simulator tests are not run here -- see the note at
       # the top of this file. What remains are the checks the source can answer
       # for on its own; dev/verify.sh runs the full set.
@@ -62,6 +57,9 @@ jobs:
         # pattern as the version-consistency step above, which lives in
         # both places for the same reason.
         run: python3 dev/check_properties_defaults.py
+      - name: Store beta manifest and jungle match the release ones
+        # dev/verify.sh runs the same check, for the same reason as above.
+        run: python3 dev/check_beta_manifest.py
       - name: Secret scan
         # Binary download rather than gitleaks-action: the org Actions policy
         # only allows GitHub-owned + verified-creator actions. sha256-verified

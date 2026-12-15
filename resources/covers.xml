@@ -1,0 +1,13 @@
+<!--
+SPDX-FileCopyrightText: 2026 missing-foss
+SPDX-License-Identifier: GPL-3.0-or-later
+
+Whether this watch shows album covers. Off by default: a watch gets covers only
+after a test on that watch shows its player takes them, in its own
+resources-<device>/ folder. The fenix 5 Plus can't: its setAlbumArt takes only a
+BitmapResource, the one source of which at run time, makeImageRequest, never
+reaches a server on the local network (measured on the watch, 2026-11-13/14).
+-->
+<resources>
+  <jsonData id="coversSupported">false</jsonData>
+</resources>

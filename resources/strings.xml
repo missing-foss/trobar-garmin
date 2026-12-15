@@ -16,9 +16,26 @@ SPDX-License-Identifier: GPL-3.0-or-later
     <string id="statusPairedFmt">Paired:</string>
     <string id="menuForgetPairing">Forget pairing</string>
     <string id="hintPressSelectToPlay">Press Select to play</string>
-    <string id="hintCheckWebUi">Sync status: see web UI</string>
+    <string id="statusSyncedFmt">Synced $1$</string>
+    <string id="statusNotSyncedYet">Not synced yet</string>
+    <string id="statusTracksFmt">$1$ tracks</string>
+    <string id="statusOneTrack">1 track</string>
+    <string id="settingMinSyncGapTitle">Minimum time between syncs</string>
+    <string id="settingMinSyncGapPrompt">A sync within this time of the last good one ends at once, including one you start from Garmin's prompt. Choose None for every sync you start to run.</string>
+    <string id="settingMinSyncGapNone">None: every chance</string>
+    <string id="settingMinSyncGap1">1 hour</string>
+    <string id="settingMinSyncGap3">3 hours</string>
+    <string id="settingMinSyncGap6">6 hours</string>
+    <string id="settingMinSyncGap12">12 hours</string>
+    <string id="settingMinSyncGap24">24 hours</string>
     <string id="errInvalidCode">Invalid or expired code</string>
     <string id="errNetwork">Network error</string>
     <string id="errNotConfigured">Not configured</string>
+    <string id="errSync">Sync error</string>
+    <string id="errUnauthorized">Revoked: enter a new code</string>
+    <string id="errWatchFull">Watch storage full</string>
+    <string id="errNeedsHttps">Server needs https://</string>
+    <string id="errTooLarge">A track was too large</string>
+    <string id="errNeedsMp3">Turn on MP3 in the web UI</string>
   </strings>
 </resources>

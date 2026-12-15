@@ -37,6 +37,8 @@ set -uo pipefail
 cd "$(git rev-parse --show-toplevel)" || exit 1
 
 DEVICE="${DEVICE:-fenix5plus}"
+# beta.jungle for a product only the Store beta lists (CI tests all of them).
+JUNGLE="${JUNGLE:-monkey.jungle}"
 PRG="bin/test.prg"
 # Baking these packages into an image once turns a ~40s apt step into a
 # ~1s container start: dev/run-tests.sh --build-image does exactly that,
@@ -48,7 +50,7 @@ PRG="bin/test.prg"
 # CI pinned a digest through TROBAR_CIQ_IMAGE.
 #
 # Pin either one: TROBAR_CIQ_BASE pins what gets run AND what gets baked;
-# TROBAR_CIQ_IMAGE points at an already-built image (what ci.yml sets). The
+# TROBAR_CIQ_IMAGE points at an already-built image. The
 # floating tag stays the default so local use needs no ceremony.
 BASE_IMAGE="${TROBAR_CIQ_BASE:-ubuntu:22.04}"
 IMAGE="${TROBAR_CIQ_IMAGE:-$BASE_IMAGE}"
@@ -65,7 +67,7 @@ fi
 . dev/sdk-on-path.sh
 
 if ! command -v monkeyc >/dev/null 2>&1; then
-  echo "SKIP (Connect IQ SDK not installed locally — see .github/workflows/ci.yml)"
+  echo "SKIP (Connect IQ SDK not installed locally — see the header of dev/verify.sh)"
   exit 2
 fi
 
@@ -92,7 +94,7 @@ if [ ! -f "$KEY" ]; then
 fi
 
 echo "building $PRG (-t)"
-if ! monkeyc -f monkey.jungle -d "$DEVICE" -o "$PRG" -y "$KEY" -w -l 3 -t; then
+if ! monkeyc -f "$JUNGLE" -d "$DEVICE" -o "$PRG" -y "$KEY" -w -l 3 -t; then
   echo "FAILED to compile the test build"
   exit 1
 fi

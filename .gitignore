@@ -3,7 +3,7 @@ bin/
 *.der
 *.pem
 
-# CI downloads these binaries into the tree; keep them out of git
+# Tools downloaded into the tree, by CI or by hand; keep them out of git
 # and out of reuse lint (mirrors trobar-android/.gitignore).
 /gitleaks
 /connect-iq-sdk-manager

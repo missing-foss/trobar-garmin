@@ -3,9 +3,10 @@
 # source files carry their own header instead.
 version = 1
 
-# --- Launcher icon (Trobar bard/lute mark, #19) -----------------------------
+# --- Launcher icon and store images (Trobar rosette mark, Troubadour theme) -
+# The mark alone, no wordmark, so no font licence applies.
 [[annotations]]
-path = "resources/drawables/launcher_icon.png"
+path = ["resources/drawables/launcher_icon.png", "store/**/*.png"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 missing-foss"
 SPDX-License-Identifier = "GPL-3.0-or-later"
@@ -25,9 +26,9 @@ precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 missing-foss"
 SPDX-License-Identifier = "GPL-3.0-or-later"
 
-# --- VERSION (no comment syntax) --------------------------------------------
+# --- VERSION, renovate.json (no comment syntax) -----------------------------
 [[annotations]]
-path = "VERSION"
+path = ["VERSION", "renovate.json"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 missing-foss"
 SPDX-License-Identifier = "GPL-3.0-or-later"

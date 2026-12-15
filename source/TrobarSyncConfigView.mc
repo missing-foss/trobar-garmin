@@ -15,37 +15,10 @@ class TrobarSyncConfigView extends WatchUi.View {
     }
 
     function onUpdate(dc) {
-        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
-        dc.clear();
-        var w = dc.getWidth();
-        var h = dc.getHeight();
-        // trobar-garmin#26: see TrobarPlaybackConfigView for why — same
-        // h/2 +/- 20px rule of thumb applies here.
-        dc.drawText(
-            w / 2,
-            h / 2 - 20,
-            Graphics.FONT_SMALL,
-            WatchUi.loadResource(Rez.Strings.AppName),
-            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER
-        );
-        dc.drawText(
-            w / 2,
-            h / 2,
-            Graphics.FONT_XTINY,
-            TrobarStatus.text(),
-            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER
-        );
-        // Permanent web-UI pointer (trobar-garmin#25) instead of asserting
-        // sync outcome — empty until paired, so skip the draw call.
-        var pointer = TrobarStatus.syncPointerText();
-        if (!pointer.equals("")) {
-            dc.drawText(
-                w / 2,
-                h / 2 + 20,
-                Graphics.FONT_XTINY,
-                pointer,
-                Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER
-            );
-        }
+        // Permanent web-UI pointer instead of asserting a sync outcome;
+        // empty until paired. TrobarScreen lays out and wraps the lines.
+        // The status only (trobar-garmin#24: no Sync now): pairing, the last
+        // good sync, and the tracks it left, each in its own block.
+        TrobarScreen.draw(dc, TrobarStatus.text(), TrobarStatus.syncPointerText(), TrobarStatus.trackCountText());
     }
 }

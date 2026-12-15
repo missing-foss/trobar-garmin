@@ -10,8 +10,8 @@ body:
     attributes:
       value: |
         This app only supports the fēnix 5 Plus today. Adding a device id
-        to the manifest is easy — CI compiles for any Connect IQ device in
-        minutes. The hard part is **verifying** it actually works, since
+        to the manifest is easy — `monkeyc` compiles for any Connect IQ device
+        in minutes. The hard part is **verifying** it actually works, since
         the maintainer only owns a fēnix 5 Plus. Whether you can sideload a
         test build and report back is what actually moves a model from
         "compiles" to "supported" — see the note below before submitting.

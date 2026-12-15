@@ -137,6 +137,44 @@ module TrobarApi {
         Communications.makeWebRequest(_join(serverUrl, "/api/enrollment/redeem"), params, options, callback);
     }
 
+    // What a failed request's code means, as one of TrobarStatus's reason
+    // codes, so the watch can say what to do instead of "Network error"
+    // for everything. 401 is the server refusing this watch's token (the
+    // device was deleted or re-paired in the web UI); the negative codes
+    // are Connect IQ's own.
+    function failureReason(responseCode as Lang.Number) as Lang.String {
+        if (responseCode == 401) {
+            return "unauthorized";
+        }
+        if (responseCode == Communications.STORAGE_FULL) {
+            return "watch_full";
+        }
+        if (responseCode == Communications.SECURE_CONNECTION_REQUIRED) {
+            return "needs_https";
+        }
+        if (responseCode == Communications.NETWORK_RESPONSE_TOO_LARGE ||
+                responseCode == Communications.NETWORK_RESPONSE_OUT_OF_MEMORY) {
+            return "too_large";
+        }
+        return "network";
+    }
+
+    // Whether the watch can take this download as it is sent: every
+    // download asks for MP3 (Media.ENCODING_MP3, see downloadTrack), so a
+    // track is fine when the server transcodes it or it already is one.
+    function isPlayableDownload(entry as Lang.Dictionary) as Lang.Boolean {
+        if (entry["transcode"] == true) {
+            return true;
+        }
+        var path = entry["relative_path"];
+        if (!(path instanceof Lang.String)) {
+            return false;
+        }
+        var p = (path as Lang.String).toLower();
+        var ext = p.length() >= 4 ? p.substring(p.length() - 4, p.length()) : null;
+        return ext != null && ext.equals(".mp3");
+    }
+
     // GET /api/device/changes — the full (unpaginated) to_download/
     // to_delete/downloaded/playlists/transcode_format working set.
     function getChanges(
@@ -149,7 +187,11 @@ module TrobarApi {
             :headers => { "Authorization" => "Bearer " + token },
             :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON,
         };
-        Communications.makeWebRequest(_join(serverUrl, "/api/device/changes"), null, options, callback);
+        // The album covers' size (trobar-garmin#54), when covers are on: the
+        // answer then lists a signed cover address per album.
+        var coverSize = TrobarCovers.requestedSize();
+        var params = coverSize != null ? {"cover_size" => coverSize} : null;
+        Communications.makeWebRequest(_join(serverUrl, "/api/device/changes"), params, options, callback);
     }
 
     // GET /api/device/file/<id> — audio responseType, routes the response
@@ -167,10 +209,16 @@ module TrobarApi {
     // `has :getId` duck-type check in TrobarSyncDelegate is the real
     // (runtime, not static) arbiter, and only a real-device test can
     // confirm it.
+    //
+    // progress gets (bytes so far, the file's size or null): the size is the
+    // one byte count the audio path reports, and what the ack sends as
+    // bytes_on_device. Connect IQ has no call for the watch's media storage
+    // itself (System.Stats is memory), so this is what the server can know.
     function downloadTrack(
         serverUrl as Lang.String,
         token as Lang.String,
         trackId as Lang.Number,
+        progress as Method(totalBytesTransferred as Lang.Number, fileSize as Lang.Number or Null) as Void,
         callback as Method(responseCode as Lang.Number, data as Lang.Dictionary or Lang.String or PersistedContent.Iterator or Null) as Void
     ) as Void {
         var options = {
@@ -178,8 +226,24 @@ module TrobarApi {
             :headers => { "Authorization" => "Bearer " + token },
             :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_AUDIO,
             :mediaEncoding => Media.ENCODING_MP3,
+            :fileDownloadProgressCallback => progress,
         };
         Communications.makeWebRequest(_join(serverUrl, "/api/device/file/" + trackId), null, options, callback);
+    }
+
+    // The ack's body. bytes_on_device only when known: absent, the server
+    // keeps its own estimate for the track, where a made-up 0 would count
+    // it as taking no space.
+    function ackParams(trackId as Lang.Number, status as Lang.String,
+            bytesOnDevice as Lang.Number or Null) as Lang.Dictionary<Lang.Object, Lang.Object> {
+        var params = {
+            "track_id" => trackId,
+            "status" => status,
+        } as Lang.Dictionary<Lang.Object, Lang.Object>;
+        if (bytesOnDevice != null) {
+            params["bytes_on_device"] = bytesOnDevice;
+        }
+        return params;
     }
 
     // POST /api/device/ack — {track_id, status, bytes_on_device?}.
@@ -188,12 +252,10 @@ module TrobarApi {
         token as Lang.String,
         trackId as Lang.Number,
         status as Lang.String,
+        bytesOnDevice as Lang.Number or Null,
         callback as Method(responseCode as Lang.Number, data as Lang.Dictionary or Null) as Void
     ) as Void {
-        var params = {
-            "track_id" => trackId,
-            "status" => status,
-        };
+        var params = ackParams(trackId, status, bytesOnDevice);
         var options = {
             :method => Communications.HTTP_REQUEST_METHOD_POST,
             :headers => {
@@ -203,5 +265,52 @@ module TrobarApi {
             :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON,
         };
         Communications.makeWebRequest(_join(serverUrl, "/api/device/ack"), params, options, callback);
+    }
+
+    // The body of POST /api/device/plays, from TrobarPlays' [track id, time] pairs.
+    function playsParams(plays as Lang.Array) as Lang.Dictionary<Lang.Object, Lang.Object> {
+        var body = [] as Lang.Array;
+        for (var i = 0; i < plays.size(); i++) {
+            var play = plays[i] as Lang.Array;
+            body.add({"track_id" => play[0], "played_at" => play[1]} as Lang.Object);
+        }
+        return {"plays" => body} as Lang.Dictionary<Lang.Object, Lang.Object>;
+    }
+
+    // POST /api/device/plays — what the watch played since the last sync.
+    function postPlays(
+        serverUrl as Lang.String,
+        token as Lang.String,
+        plays as Lang.Array,
+        callback as Method(responseCode as Lang.Number, data as Lang.Dictionary or Null) as Void
+    ) as Void {
+        var options = {
+            :method => Communications.HTTP_REQUEST_METHOD_POST,
+            :headers => {
+                "Content-Type" => Communications.REQUEST_CONTENT_TYPE_JSON,
+                "Authorization" => "Bearer " + token,
+            },
+            :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON,
+        };
+        Communications.makeWebRequest(_join(serverUrl, "/api/device/plays"), playsParams(plays), options, callback);
+    }
+
+    // POST /api/device/sync-completed — a sync finished with no error. The
+    // server only counts it (all devices together); an older server answers
+    // 404, which the caller treats like any other answer.
+    function reportSyncCompleted(
+        serverUrl as Lang.String,
+        token as Lang.String,
+        callback as Method(responseCode as Lang.Number, data as Lang.Dictionary or Null) as Void
+    ) as Void {
+        var options = {
+            :method => Communications.HTTP_REQUEST_METHOD_POST,
+            :headers => {
+                "Content-Type" => Communications.REQUEST_CONTENT_TYPE_JSON,
+                "Authorization" => "Bearer " + token,
+            },
+            :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON,
+        };
+        Communications.makeWebRequest(_join(serverUrl, "/api/device/sync-completed"), {}, options, callback);
     }
 }

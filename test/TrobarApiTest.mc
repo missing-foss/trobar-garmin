@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using Toybox.Test;
 using Toybox.Lang;
+using Toybox.Communications;
 
 // URL handling: the join every request goes through, and the normalization
 // that decides whether the user's typed server URL is usable at all.
@@ -144,5 +145,47 @@ function testNormalizeRejectsNonStrings(logger as Test.Logger) as Lang.Boolean {
     // configured" rather than throw on the way to a sync.
     Test.assert(TrobarApi.normalizeServerUrl(null) == null);
     Test.assert(TrobarApi.normalizeServerUrl(42 as Lang.Object) == null);
+    return true;
+}
+
+// What a failed request is called on the watch. Each Connect IQ code that
+// has something to do about it gets its own reason; the rest stay network.
+(:test)
+function testFailureReasons(logger as Test.Logger) as Lang.Boolean {
+    Test.assertEqual(TrobarApi.failureReason(401) as Lang.Object, "unauthorized");
+    Test.assertEqual(TrobarApi.failureReason(Communications.STORAGE_FULL) as Lang.Object, "watch_full");
+    Test.assertEqual(TrobarApi.failureReason(Communications.SECURE_CONNECTION_REQUIRED) as Lang.Object, "needs_https");
+    Test.assertEqual(TrobarApi.failureReason(Communications.NETWORK_RESPONSE_TOO_LARGE) as Lang.Object, "too_large");
+    Test.assertEqual(TrobarApi.failureReason(Communications.NETWORK_RESPONSE_OUT_OF_MEMORY) as Lang.Object, "too_large");
+    Test.assertEqual(TrobarApi.failureReason(Communications.NETWORK_REQUEST_TIMED_OUT) as Lang.Object, "network");
+    Test.assertEqual(TrobarApi.failureReason(500) as Lang.Object, "network");
+    return true;
+}
+
+// Every download asks for MP3: a track is playable when the server
+// transcodes it or it already is an MP3.
+(:test)
+function testWhichDownloadsThePlayerCanTake(logger as Test.Logger) as Lang.Boolean {
+    Test.assert(TrobarApi.isPlayableDownload({"relative_path" => "A/B/01 - T.mp3"}));
+    Test.assert(TrobarApi.isPlayableDownload({"relative_path" => "A/B/01 - T.MP3"}));
+    Test.assert(TrobarApi.isPlayableDownload({"relative_path" => "A/B/01 - T.mp3", "transcode" => false}));
+    Test.assert(TrobarApi.isPlayableDownload({"relative_path" => "A/B/01 - T.flac", "transcode" => true}));
+    Test.assert(!TrobarApi.isPlayableDownload({"relative_path" => "A/B/01 - T.flac"}));
+    Test.assert(!TrobarApi.isPlayableDownload({"relative_path" => "A/B/01 - T.flac", "transcode" => false}));
+    Test.assert(!TrobarApi.isPlayableDownload({"relative_path" => "mp3"}));
+    Test.assert(!TrobarApi.isPlayableDownload({}));
+    return true;
+}
+
+// The ack carries bytes_on_device only when the download reported a size:
+// absent, the server keeps its own estimate rather than counting zero.
+(:test)
+function testTheAckCarriesTheSizeOnlyWhenKnown(logger as Test.Logger) as Lang.Boolean {
+    var known = TrobarApi.ackParams(7, "downloaded", 4096000);
+    Test.assertEqual(known["bytes_on_device"] as Lang.Object, 4096000);
+    Test.assertEqual(known["track_id"] as Lang.Object, 7);
+    var unknown = TrobarApi.ackParams(7, "downloaded", null);
+    Test.assert(!unknown.hasKey("bytes_on_device"));
+    Test.assertEqual(unknown["status"] as Lang.Object, "downloaded");
     return true;
 }

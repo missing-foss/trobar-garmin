@@ -2,8 +2,8 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Toolchain versions for this project. One source of truth: CI reads this file,
-# and a local `mise install` reproduces exactly what CI resolves.
+# Toolchain versions for this project, one source of truth: a local
+# `mise install` reproduces them. CI installs no toolchain; see dev/verify.sh.
 #
 # Pinned rather than tracking a channel: two builds a month apart otherwise use
 # different toolchains and nothing reports it, which matters most for a release

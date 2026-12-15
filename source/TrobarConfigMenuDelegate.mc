@@ -13,6 +13,7 @@ class TrobarConfigMenuDelegate extends WatchUi.Menu2InputDelegate {
     function onSelect(item) {
         if (item.getId() == :forgetPairing) {
             TrobarPairing.forget();
+            TrobarPlays.clear();  // the next pairing starts with nothing of this one's
             WatchUi.requestUpdate();
         }
     }

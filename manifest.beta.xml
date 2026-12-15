@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!--
+SPDX-FileCopyrightText: 2026 missing-foss
+
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+
+<!--
+Connect IQ Store beta build of manifest.xml (built with beta.jungle). The
+Store requires a beta to carry an app id of its own and binds the beta's
+listing to it for good, so the id below is fixed: never regenerate it.
+Everything else must stay identical to manifest.xml; dev/check_beta_manifest.py
+fails when the two differ in anything but the id.
+-->
+
+<iq:manifest xmlns:iq="http://www.garmin.com/xml/connectiq" version="3">
+  <iq:application entry="TrobarApp"
+      id="f28667a20dfe4bc0bdde02e5b9ee159b"
+      launcherIcon="@Drawables.LauncherIcon"
+      minSdkVersion="3.1.0"
+      name="@Strings.AppName"
+      type="audio-content-provider-app"
+      version="0.5.5">
+    <iq:products>
+      <iq:product id="fenix5plus"/>
+      <iq:product id="fenix7"/>
+      <iq:product id="fenix847mm"/>
+      <iq:product id="fr245m"/>
+      <iq:product id="venu3"/>
+    </iq:products>
+    <iq:permissions>
+      <iq:uses-permission id="Communications"/>
+      <iq:uses-permission id="PersistedContent"/>
+    </iq:permissions>
+    <iq:languages>
+      <iq:language>eng</iq:language>
+      <iq:language>fre</iq:language>
+    </iq:languages>
+  </iq:application>
+</iq:manifest>

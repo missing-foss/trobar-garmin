@@ -25,3 +25,9 @@ base.lang.fre = $(base.lang.fre);resources-fre
 # needs a GTK stack Ubuntu 24.04 no longer ships; dev/verify.sh skips them
 # when it isn't usable, and CONTRIBUTING.md has the container recipe.
 base.sourcePath = $(base.sourcePath);test
+
+# Tests that describe one watch's build. A test annotated :fenix5plusOnly is
+# compiled for the fenix 5 Plus alone; its mirror, :notFenix5plus, for every
+# other product. A device's own excludeAnnotations replaces the base one.
+base.excludeAnnotations = $(base.excludeAnnotations);fenix5plusOnly
+fenix5plus.excludeAnnotations = notFenix5plus

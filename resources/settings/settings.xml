@@ -24,4 +24,16 @@ to the watch automatically. Avoids building any on-watch text-entry UI.
   <setting propertyKey="@Properties.enrollCode" title="@Strings.settingEnrollCodeTitle">
     <settingConfig type="alphaNumeric"/>
   </setting>
+  <!-- trobar-garmin#24: how long the watch waits after a good sync before the
+       next automatic one, to spare the battery. 0 syncs at every chance. -->
+  <setting propertyKey="@Properties.minSyncGapHours" title="@Strings.settingMinSyncGapTitle" prompt="@Strings.settingMinSyncGapPrompt">
+    <settingConfig type="list">
+      <listEntry value="0">@Strings.settingMinSyncGapNone</listEntry>
+      <listEntry value="1">@Strings.settingMinSyncGap1</listEntry>
+      <listEntry value="3">@Strings.settingMinSyncGap3</listEntry>
+      <listEntry value="6">@Strings.settingMinSyncGap6</listEntry>
+      <listEntry value="12">@Strings.settingMinSyncGap12</listEntry>
+      <listEntry value="24">@Strings.settingMinSyncGap24</listEntry>
+    </settingConfig>
+  </setting>
 </settings>

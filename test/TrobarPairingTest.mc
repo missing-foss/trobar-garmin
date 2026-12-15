@@ -215,6 +215,8 @@ function testForgetClearsEverything(logger as Test.Logger) as Lang.Boolean {
     Storage.setValue(TrobarStorageKeys.DEVICE_ID, 7);
     Storage.setValue(TrobarStorageKeys.DEVICE_NAME, "Fenix");
     Storage.setValue(TrobarStorageKeys.LAST_PAIRING_STATUS, "network");
+    Storage.setValue(TrobarStorageKeys.LAST_SYNC_OK_AT, 1000);
+    Storage.setValue(TrobarStorageKeys.TRACK_COUNT, 3);
 
     TrobarPairing.forget();
 
@@ -222,5 +224,7 @@ function testForgetClearsEverything(logger as Test.Logger) as Lang.Boolean {
     Test.assert(Storage.getValue(TrobarStorageKeys.DEVICE_ID) == null);
     Test.assert(Storage.getValue(TrobarStorageKeys.DEVICE_NAME) == null);
     Test.assert(Storage.getValue(TrobarStorageKeys.LAST_PAIRING_STATUS) == null);
+    Test.assert(Storage.getValue(TrobarStorageKeys.LAST_SYNC_OK_AT) == null);
+    Test.assert(Storage.getValue(TrobarStorageKeys.TRACK_COUNT) == null);
     return true;
 }

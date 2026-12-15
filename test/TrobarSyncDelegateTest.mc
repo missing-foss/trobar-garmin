@@ -2,15 +2,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using Toybox.Test;
 using Toybox.Lang;
+using Toybox.Time;
 using Toybox.Application.Storage;
 using Toybox.Application.Properties;
+using Toybox.Communications;
 
 // TrobarSyncDelegate's pure helpers: .m3u8 parsing, play-order
 // computation, and the duck-typed content-id extraction. None of these
 // touch the network — the callback-chained download/ack sequencing around
 // them does, and is deliberately not covered here (it needs a real server
 // and a real device; trobar-garmin#20 is the standing reminder that the
-// watch's own sync UI can't be trusted to report it either way).
+// watch's own sync UI can't be trusted to report it either way). The one
+// exception is a callback that throws before any request: that it still
+// completes the sync is checked below.
 //
 // Constructing a SyncDelegate outside a sync is fine: initialize() only
 // chains to the parent, and every helper below reads its inputs from
@@ -200,6 +204,90 @@ function testComputePlayOrderDedupesAcrossPlaylists(logger as Test.Logger) as La
 }
 
 (:test)
+function testReadPlayPlaylistTakesOnlyAString(logger as Test.Logger) as Lang.Boolean {
+    var d = new TrobarSyncDelegate();
+    Test.assertEqual(d._readPlayPlaylist({"play_playlist" => "Walk.m3u8"}) as Lang.Object, "Walk.m3u8");
+    Test.assert(d._readPlayPlaylist({}) == null);
+    Test.assert(d._readPlayPlaylist({"play_playlist" => null}) == null);
+    Test.assert(d._readPlayPlaylist({"play_playlist" => 7}) == null);
+    return true;
+}
+
+// The changes answer is what sets the choice: drive the real handler, with
+// nothing to delete or download, so a parse that never runs is caught.
+(:test)
+function testTheChangesAnswerSetsThePlayChoice(logger as Test.Logger) as Lang.Boolean {
+    TestSupport.resetStorage();
+    var d = new TrobarSyncDelegate();
+    d._onChangesResponse(200, {
+        "to_delete" => [], "to_download" => [], "downloaded" => [], "playlists" => [],
+        "play_playlist" => "Walk.m3u8",
+    });
+    Test.assertEqual(d._playPlaylist as Lang.Object, "Walk.m3u8");
+    var older = new TrobarSyncDelegate();
+    older._playPlaylist = "Walk.m3u8";
+    older._onChangesResponse(200, {"to_delete" => [], "to_download" => [], "downloaded" => [], "playlists" => []});
+    Test.assert(older._playPlaylist == null);
+    return true;
+}
+
+(:test)
+function testComputePlayOrderPlaysOnlyTheChosenPlaylist(logger as Test.Logger) as Lang.Boolean {
+    TestSupport.resetStorage();
+    var d = new TrobarSyncDelegate();
+    d._toDownload = [
+        TestSupport.entry(1, "Alpha/Album/01 - One.mp3"),
+        TestSupport.entry(2, "Alpha/Album/02 - Two.mp3"),
+        TestSupport.entry(3, "Alpha/Album/03 - Three.mp3"),
+        TestSupport.entry(4, "Beta/Album/01 - Four.mp3"),
+    ] as Lang.Array;
+    d._downloaded = [] as Lang.Array;
+    d._playlists = [
+        {"filename" => "Run.m3u8", "content" => TestSupport.m3u("Run", [
+            "Alpha/Album/01 - One.mp3", "Alpha/Album/02 - Two.mp3",
+        ] as Lang.Array)},
+        {"filename" => "Walk.m3u8", "content" => TestSupport.m3u("Walk", [
+            "Alpha/Album/03 - Three.mp3", "Alpha/Album/02 - Two.mp3",
+        ] as Lang.Array)},
+    ] as Lang.Array;
+    d._playPlaylist = "Walk.m3u8";
+    TestSupport.seedContentMap([1, 2, 3, 4] as Lang.Array);
+
+    d._computePlayOrder();
+
+    // The second playlist, in its own order, and nothing else: not the
+    // first playlist, not the album track (4) outside both.
+    var order = Storage.getValue(TrobarStorageKeys.PLAY_ORDER) as Lang.Array;
+    Test.assertEqual(TestSupport.joinNumbers(order) as Lang.Object, "3,2");
+    return true;
+}
+
+(:test)
+function testComputePlayOrderWithAnUnknownChoiceIsEverything(logger as Test.Logger) as Lang.Boolean {
+    TestSupport.resetStorage();
+    var d = new TrobarSyncDelegate();
+    d._toDownload = [
+        TestSupport.entry(1, "Alpha/Album/01 - One.mp3"),
+        TestSupport.entry(2, "Alpha/Album/02 - Two.mp3"),
+    ] as Lang.Array;
+    d._downloaded = [] as Lang.Array;
+    d._playlists = [
+        {"filename" => "Run.m3u8", "content" => TestSupport.m3u("Run", [
+            "Alpha/Album/02 - Two.mp3",
+        ] as Lang.Array)},
+    ] as Lang.Array;
+    // A name this answer doesn't carry: today's flat merge, not silence.
+    d._playPlaylist = "Gone.m3u8";
+    TestSupport.seedContentMap([1, 2] as Lang.Array);
+
+    d._computePlayOrder();
+
+    var order = Storage.getValue(TrobarStorageKeys.PLAY_ORDER) as Lang.Array;
+    Test.assertEqual(TestSupport.joinNumbers(order) as Lang.Object, "2,1");
+    return true;
+}
+
+(:test)
 function testComputePlayOrderDropsTracksThatFailedToDownload(logger as Test.Logger) as Lang.Boolean {
     TestSupport.resetStorage();
     var d = new TrobarSyncDelegate();
@@ -232,7 +320,7 @@ function testComputePlayOrderWithNoContentMapIsEmpty(logger as Test.Logger) as L
     d._toDownload = [TestSupport.entry(1, "Alpha/Album/01 - One.mp3")] as Lang.Array;
     d._downloaded = [] as Lang.Array;
     d._playlists = [] as Lang.Array;
-    // No CONTENT_MAP at all — a first sync where every download failed.
+    // No content entries at all — a first sync where every download failed.
 
     d._computePlayOrder();
 
@@ -272,6 +360,8 @@ function testRecordSyncOutcome(logger as Test.Logger) as Lang.Boolean {
     Test.assertEqual(
         Storage.getValue(TrobarStorageKeys.LAST_SYNC_STATUS) as Lang.Object, "network");
     Test.assert(Storage.getValue(TrobarStorageKeys.LAST_SYNC_AT) != null);
+    // trobar-garmin#24: a failed sync is not a good one.
+    Test.assert(Storage.getValue(TrobarStorageKeys.LAST_SYNC_OK_AT) == null);
 
     // A successful sync must CLEAR the reason, not overwrite it with
     // something falsy — a stale "network" left behind would describe the
@@ -279,6 +369,12 @@ function testRecordSyncOutcome(logger as Test.Logger) as Lang.Boolean {
     d._recordSyncOutcome(null);
     Test.assert(Storage.getValue(TrobarStorageKeys.LAST_SYNC_STATUS) == null);
     Test.assert(Storage.getValue(TrobarStorageKeys.LAST_SYNC_AT) != null);
+    Test.assert(Storage.getValue(TrobarStorageKeys.LAST_SYNC_OK_AT) != null);
+
+    // A later failure leaves the last good one as it was.
+    Storage.setValue(TrobarStorageKeys.LAST_SYNC_OK_AT, 1000);
+    d._recordSyncOutcome("network");
+    Test.assertEqual(Storage.getValue(TrobarStorageKeys.LAST_SYNC_OK_AT) as Lang.Object, 1000);
     return true;
 }
 
@@ -335,7 +431,7 @@ function testExtractContentIdRejectsFailures(logger as Test.Logger) as Lang.Bool
 function testExtractContentIdReadsASuccessfulDownload(logger as Test.Logger) as Lang.Boolean {
     var d = new TrobarSyncDelegate();
     // The branch that decides whether a downloaded track ever reaches
-    // CONTENT_MAP — and so whether it is playable at all. The declared
+    // the content store — and so whether it is playable at all. The declared
     // parameter type is makeWebRequest's own fixed union, which can't name
     // whatever the audio responseType really hands back (see TrobarApi),
     // so the cast is how a stand-in gets through the type checker; the
@@ -365,6 +461,74 @@ function testIsSyncNeededWhenPaired(logger as Test.Logger) as Lang.Boolean {
     // Paired is enough on its own — the app deliberately syncs on every
     // opportunity rather than trying to guess that nothing changed.
     Test.assert(d.isSyncNeeded());
+    return true;
+}
+
+// trobar-garmin#24: every track a sync leaves playable is counted, for the
+// status screen, whatever the play order then picks from them.
+(:test)
+function testComputePlayOrderCountsThePlayableTracks(logger as Test.Logger) as Lang.Boolean {
+    TestSupport.resetStorage();
+    var d = new TrobarSyncDelegate();
+    d._toDownload = [
+        TestSupport.entry(1, "Alpha/Album/01 - One.mp3"),
+        TestSupport.entry(2, "Alpha/Album/02 - Two.mp3"),
+        TestSupport.entry(3, "Alpha/Album/03 - Three.mp3"),
+    ] as Lang.Array;
+    d._downloaded = [] as Lang.Array;
+    d._playlists = [] as Lang.Array;
+    TestSupport.seedContentMap([1, 2] as Lang.Array);  // 3 never arrived
+
+    d._computePlayOrder();
+
+    Test.assertEqual(Storage.getValue(TrobarStorageKeys.TRACK_COUNT) as Lang.Object, 2);
+    return true;
+}
+
+// trobar-garmin#24: once paired, a sync is needed when minSyncGapHours have
+// passed since the last good one; 0, or no good sync yet, means always.
+(:test)
+function testIsSyncNeededWaitsTheMinimumGap(logger as Test.Logger) as Lang.Boolean {
+    TestSupport.resetStorage();
+    var d = new TrobarSyncDelegate();
+    Storage.setValue(TrobarStorageKeys.DEVICE_TOKEN, "a-token");
+    Properties.setValue("minSyncGapHours", 6);
+    var now = Time.now().value();
+
+    Test.assert(d.isSyncNeeded());  // no good sync yet
+
+    Storage.setValue(TrobarStorageKeys.LAST_SYNC_OK_AT, now - 60);
+    Test.assert(!d.isSyncNeeded());
+
+    Storage.setValue(TrobarStorageKeys.LAST_SYNC_OK_AT, now - 6 * 3600 - 1);
+    Test.assert(d.isSyncNeeded());
+
+    Storage.setValue(TrobarStorageKeys.LAST_SYNC_OK_AT, now - 60);
+    Properties.setValue("minSyncGapHours", 0);
+    Test.assert(d.isSyncNeeded());
+    Properties.setValue("minSyncGapHours", 6);
+    return true;
+}
+
+// reviewer-bot's probe on #51: a new pairing starts without the old one's
+// good sync, for the gap and on the status screen.
+(:test)
+function testANewPairingStartsWithoutTheOldOnesSync(logger as Test.Logger) as Lang.Boolean {
+    TestSupport.resetStorage();
+    var now = Time.now().value();
+    var notSynced = TrobarStatus.syncText(now);
+    var d = new TrobarSyncDelegate();
+    Storage.setValue(TrobarStorageKeys.DEVICE_TOKEN, "old-token");
+    Properties.setValue("minSyncGapHours", 6);
+    Storage.setValue(TrobarStorageKeys.LAST_SYNC_OK_AT, now - 60);
+    Storage.setValue(TrobarStorageKeys.TRACK_COUNT, 142);
+    Test.assert(!d.isSyncNeeded());
+
+    TrobarPairing.forget();
+    Storage.setValue(TrobarStorageKeys.DEVICE_TOKEN, "new-token");
+
+    Test.assert(d.isSyncNeeded());
+    Test.assertEqual(TrobarStatus.syncText(now) as Lang.Object, notSynced);
     return true;
 }
 
@@ -400,5 +564,255 @@ function testIsSyncNeededIgnoresAnUnusableUrl(logger as Test.Logger) as Lang.Boo
 
     Properties.setValue("serverUrl", "https://trobar.example.com");
     Test.assert(d.isSyncNeeded());
+    return true;
+}
+
+(:test)
+function testComputePlayOrderSkipsAPlaylistWithoutContent(logger as Test.Logger) as Lang.Boolean {
+    TestSupport.resetStorage();
+    var d = new TrobarSyncDelegate();
+    d._toDownload = [
+        TestSupport.entry(1, "Alpha/Album/01 - One.mp3"),
+        TestSupport.entry(2, "Alpha/Album/02 - Two.mp3"),
+    ] as Lang.Array;
+    d._downloaded = [] as Lang.Array;
+    // The first playlist came without its file text: it used to reach
+    // _splitLines(null) and throw out of the sync's last callback.
+    d._playlists = [
+        {"filename" => "Empty.m3u8"},
+        {"content" => TestSupport.m3u("Evening", ["Alpha/Album/02 - Two.mp3"] as Lang.Array)},
+    ] as Lang.Array;
+    TestSupport.seedContentMap([1, 2] as Lang.Array);
+
+    d._computePlayOrder();
+
+    var order = Storage.getValue(TrobarStorageKeys.PLAY_ORDER) as Lang.Array;
+    Test.assertEqual(TestSupport.joinNumbers(order) as Lang.Object, "2,1");
+    return true;
+}
+
+// A sync that finished with no error is reported to the server before it
+// completes, and completes on the answer, whatever it is: an older
+// server's 404 is still a successful sync.
+(:test)
+function testASuccessfulSyncIsReportedThenCompletes(logger as Test.Logger) as Lang.Boolean {
+    TestSupport.resetStorage();
+    var d = new TrobarSyncDelegate();
+    d._serverUrl = "http://127.0.0.1:9";
+    d._token = "t0k";
+    d._toDownload = [];
+    d._downloaded = [];
+    d._playlists = [];
+    d._downloadIndex = 0;
+    d._processNextDownload();
+    Test.assert(!d._finished);
+    d._onSyncReported(404, null);
+    Test.assert(d._finished);
+    Test.assert(Storage.getValue(TrobarStorageKeys.LAST_SYNC_STATUS) == null);
+    return true;
+}
+
+// One with an error completes at once, with that error, and reports nothing.
+(:test)
+function testASyncWithAnErrorIsNotReported(logger as Test.Logger) as Lang.Boolean {
+    TestSupport.resetStorage();
+    var d = new TrobarSyncDelegate();
+    d._serverUrl = "http://127.0.0.1:9";
+    d._token = "t0k";
+    d._toDownload = [];
+    d._downloaded = [];
+    d._playlists = [];
+    d._downloadIndex = 0;
+    d._firstError = "network";
+    d._processNextDownload();
+    Test.assert(d._finished);
+    Test.assertEqual(Storage.getValue(TrobarStorageKeys.LAST_SYNC_STATUS) as Lang.Object, "network");
+    return true;
+}
+
+(:test)
+function testACallbackThatThrowsStillCompletesTheSync(logger as Test.Logger) as Lang.Boolean {
+    TestSupport.resetStorage();
+    var d = new TrobarSyncDelegate();
+
+    // A to_delete entry that is not a dictionary: indexing it throws inside
+    // the callback chain. The callback must catch it and finish the sync,
+    // recording why, rather than leave the sync screen waiting.
+    d._onChangesResponse(200, {"to_delete" => ["not an entry"]} as Lang.Dictionary);
+
+    Test.assert(d._finished);
+    Test.assertEqual(
+        Storage.getValue(TrobarStorageKeys.LAST_SYNC_STATUS) as Lang.Object, "sync_error");
+    return true;
+}
+
+(:test)
+function testASyncCompletesOnlyOnce(logger as Test.Logger) as Lang.Boolean {
+    TestSupport.resetStorage();
+    var d = new TrobarSyncDelegate();
+
+    d._complete("network");
+    // A later failure in the same sync must not report a second outcome.
+    d._abort(new Lang.Exception());
+
+    Test.assertEqual(
+        Storage.getValue(TrobarStorageKeys.LAST_SYNC_STATUS) as Lang.Object, "network");
+    return true;
+}
+
+(:test)
+function testSyncErrorHasItsOwnText(logger as Test.Logger) as Lang.Boolean {
+    // Not the "Not configured" fallback, which would send the user to
+    // check a pairing that is fine.
+    Test.assert(!TrobarStatus.reasonText("sync_error").equals(TrobarStatus.reasonText("not_configured")));
+    return true;
+}
+
+(:test)
+function testACancelledSyncIsNotCompletedAgain(logger as Test.Logger) as Lang.Boolean {
+    TestSupport.resetStorage();
+    var d = new TrobarSyncDelegate();
+
+    // The user cancels while the pairing is being redeemed; the redeem's
+    // callback still arrives, with a failure. onStopSync already completed
+    // the sync, so this must neither complete it again nor record an outcome.
+    d.onStopSync();
+    d._onPairingDone(false, "network");
+
+    Test.assert(Storage.getValue(TrobarStorageKeys.LAST_SYNC_STATUS) == null);
+    return true;
+}
+
+// The server refusing this watch's token: the token is forgotten, so the
+// next sync pairs again, and both the sync and the status screen say so.
+(:test)
+function testARevokedTokenIsForgottenAndSaid(logger as Test.Logger) as Lang.Boolean {
+    TestSupport.resetStorage();
+    Storage.setValue(TrobarStorageKeys.DEVICE_TOKEN, "dead");
+    var d = new TrobarSyncDelegate();
+    d._onChangesResponse(401, null);
+    Test.assert(!TrobarPairing.isPaired());
+    Test.assertEqual(Storage.getValue(TrobarStorageKeys.LAST_SYNC_STATUS) as Lang.Object, "unauthorized");
+    Test.assertEqual(Storage.getValue(TrobarStorageKeys.LAST_PAIRING_STATUS) as Lang.Object, "unauthorized");
+    return true;
+}
+
+// A track the watch can't take as sent (a FLAC with transcoding off) is
+// skipped without a request, and the sync says to turn MP3 on.
+(:test)
+function testATrackThatIsNotMp3IsSkippedAndSaid(logger as Test.Logger) as Lang.Boolean {
+    TestSupport.resetStorage();
+    var d = new TrobarSyncDelegate();
+    d._onChangesResponse(200, {
+        "to_delete" => [], "downloaded" => [], "playlists" => [],
+        "to_download" => [TestSupport.entry(1, "A/B/01 - T.flac")],
+    });
+    Test.assert(d._finished);
+    Test.assertEqual(Storage.getValue(TrobarStorageKeys.LAST_SYNC_STATUS) as Lang.Object, "needs_mp3");
+    return true;
+}
+
+// A full watch fails every later download the same way: the sync stops
+// there and says the watch is full, not that the network failed.
+(:test)
+function testAFullWatchStopsTheDownloads(logger as Test.Logger) as Lang.Boolean {
+    TestSupport.resetStorage();
+    var d = new TrobarSyncDelegate();
+    d._toDownload = [TestSupport.entry(1, "A/B/01.mp3"), TestSupport.entry(2, "A/B/02.mp3"),
+                     TestSupport.entry(3, "A/B/03.mp3")];
+    // As the changes answer leaves them, which play-order computation reads.
+    d._downloaded = [];
+    d._playlists = [];
+    d._downloadIndex = 0;
+    d._onTrackDownloaded(Communications.STORAGE_FULL, null);
+    Test.assert(d._finished);
+    Test.assertEqual(d._downloadIndex, 3);
+    // Not one of them is gone through: going on would count each as done
+    // (without a server here they'd be passed over, not requested).
+    Test.assertEqual(d._completedItems, 0);
+    Test.assertEqual(Storage.getValue(TrobarStorageKeys.LAST_SYNC_STATUS) as Lang.Object, "watch_full");
+    return true;
+}
+
+// A token the server stops accepting partway through the downloads is
+// forgotten there, as on the changes request: the sync stops, and the next
+// one pairs again rather than meet the same refusal first.
+(:test)
+function testARevokedTokenDuringTheDownloadsIsForgotten(logger as Test.Logger) as Lang.Boolean {
+    TestSupport.resetStorage();
+    Storage.setValue(TrobarStorageKeys.DEVICE_TOKEN, "dead");
+    var d = new TrobarSyncDelegate();
+    d._toDownload = [TestSupport.entry(1, "A/B/01.mp3"), TestSupport.entry(2, "A/B/02.mp3")];
+    d._downloaded = [];
+    d._playlists = [];
+    d._downloadIndex = 0;
+    d._onTrackDownloaded(401, null);
+    Test.assert(d._finished);
+    Test.assertEqual(d._downloadIndex, 2);
+    Test.assert(!TrobarPairing.isPaired());
+    Test.assertEqual(Storage.getValue(TrobarStorageKeys.LAST_SYNC_STATUS) as Lang.Object, "unauthorized");
+    Test.assertEqual(Storage.getValue(TrobarStorageKeys.LAST_PAIRING_STATUS) as Lang.Object, "unauthorized");
+    return true;
+}
+
+// Each reason the watch can now give has words of its own.
+(:test)
+function testEachReasonHasItsOwnText(logger as Test.Logger) as Lang.Boolean {
+    var reasons = ["network", "sync_error", "not_configured", "invalid_code",
+                   "unauthorized", "watch_full", "needs_https", "too_large", "needs_mp3"];
+    for (var i = 0; i < reasons.size(); i++) {
+        for (var j = i + 1; j < reasons.size(); j++) {
+            Test.assert(!TrobarStatus.reasonText(reasons[i] as Lang.String)
+                .equals(TrobarStatus.reasonText(reasons[j] as Lang.String)));
+        }
+    }
+    return true;
+}
+
+// What the progress callback reports is what the ack will send; a report
+// without a size keeps the last one it had.
+(:test)
+function testTheDownloadSizeComesFromItsProgress(logger as Test.Logger) as Lang.Boolean {
+    var d = new TrobarSyncDelegate();
+    Test.assert(d._downloadFileSize == null);
+    d._onDownloadProgress(1000, null);
+    Test.assert(d._downloadFileSize == null);
+    d._onDownloadProgress(1000, 5000000);
+    Test.assertEqual(d._downloadFileSize as Lang.Number, 5000000);
+    d._onDownloadProgress(5000000, null);
+    Test.assertEqual(d._downloadFileSize as Lang.Number, 5000000);
+    return true;
+}
+
+// A mark left by the 0.5.0 beta's Sync now no longer skips the gap
+// (trobar-garmin#24): nothing reads it, and the app deletes it on start.
+(:test)
+function testALeftoverSyncNowMarkSkipsNothing(logger as Test.Logger) as Lang.Boolean {
+    TestSupport.resetStorage();
+    var d = new TrobarSyncDelegate();
+    Storage.setValue(TrobarStorageKeys.DEVICE_TOKEN, "a-token");
+    Properties.setValue("minSyncGapHours", 6);
+    Storage.setValue(TrobarStorageKeys.LAST_SYNC_OK_AT, Time.now().value() - 60);
+    Storage.setValue(TrobarStorageKeys.LEGACY_MANUAL_SYNC_REQUESTED, true);
+    Test.assert(!d.isSyncNeeded());
+    return true;
+}
+
+(:test)
+function testTheAppDeletesALeftoverSyncNowMarkOnStart(logger as Test.Logger) as Lang.Boolean {
+    TestSupport.resetStorage();
+    Storage.setValue(TrobarStorageKeys.LEGACY_MANUAL_SYNC_REQUESTED, true);
+    new TrobarApp().onStart(null);
+    Test.assert(Storage.getValue(TrobarStorageKeys.LEGACY_MANUAL_SYNC_REQUESTED) == null);
+    return true;
+}
+
+// The status screen is a status only: Select starts nothing.
+(:test)
+function testSelectOnTheStatusScreenDoesNothing(logger as Test.Logger) as Lang.Boolean {
+    TestSupport.resetStorage();
+    Storage.setValue(TrobarStorageKeys.DEVICE_TOKEN, "a-token");
+    Test.assert(!new TrobarSyncConfigDelegate().onSelect());
+    Test.assert(Storage.getValue(TrobarStorageKeys.LEGACY_MANUAL_SYNC_REQUESTED) == null);
     return true;
 }

@@ -9,4 +9,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 <properties>
   <property id="serverUrl" type="string"></property>
   <property id="enrollCode" type="string"></property>
+  <property id="minSyncGapHours" type="number">6</property>
+  <property id="albumCovers" type="boolean">true</property>
+  <property id="coverSize" type="number">90</property>
 </properties>

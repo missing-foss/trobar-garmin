@@ -4,20 +4,18 @@ using Toybox.Media;
 using Toybox.Application.Storage;
 using Toybox.Lang;
 
-// Walks the play-order/content-id map that TrobarSyncDelegate computes into
-// Application.Storage during sync (TrobarStorageKeys.PLAY_ORDER/CONTENT_MAP).
+// Walks the play order TrobarSyncDelegate computes during sync
+// (TrobarStorageKeys.PLAY_ORDER), each track's audio found through
+// TrobarContentStore.
 class TrobarContentIterator extends Media.ContentIterator {
 
     var _order as Lang.Array;
-    var _contentMap as Lang.Dictionary;
     var _index as Lang.Number;
 
     function initialize() {
         ContentIterator.initialize();
         var rawOrder = Storage.getValue(TrobarStorageKeys.PLAY_ORDER);
         _order = rawOrder instanceof Lang.Array ? rawOrder as Lang.Array : [];
-        var rawMap = Storage.getValue(TrobarStorageKeys.CONTENT_MAP);
-        _contentMap = rawMap instanceof Lang.Dictionary ? rawMap as Lang.Dictionary : {};
         _index = _order.size() > 0 ? 0 : -1;
     }
 
@@ -70,7 +68,7 @@ class TrobarContentIterator extends Media.ContentIterator {
             return null;
         }
         var trackId = _order[index] as Lang.Number;
-        var contentId = _contentMap[trackId.toString()];
+        var contentId = TrobarContentStore.contentId(trackId);
         if (contentId == null) {
             return null;
         }

@@ -2,9 +2,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using Toybox.Media;
 using Toybox.System;
+using Toybox.Time;
 
-// Handles playback events from the native Music player. v1 is log-only —
-// there's no server-side scrobble/play-count endpoint to report to yet.
+// Handles playback events from the native Music player: a finished song is
+// kept for the next sync to report (TrobarPlays), and a song that starts gets
+// its album's cover (TrobarCovers).
 class TrobarContentDelegate extends Media.ContentDelegate {
 
     function initialize() {
@@ -20,6 +22,14 @@ class TrobarContentDelegate extends Media.ContentDelegate {
     }
 
     function onSong(contentRefId, songEvent, playbackPosition) {
-        System.println("TrobarContentDelegate.onSong " + contentRefId + " " + songEvent);
+        TrobarPlays.onSong(contentRefId, songEvent, Time.now().value());
+        // The player shows only the cover the app sets (trobar-garmin#54).
+        if (songEvent == Media.SONG_EVENT_START && contentRefId != null) {
+            try {
+                TrobarCovers.show(TrobarContentStore.trackId(contentRefId));
+            } catch (e) {
+                System.println("trobar: cover not shown: " + e.getErrorMessage());
+            }
+        }
     }
 }

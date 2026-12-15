@@ -20,9 +20,26 @@ SPDX-License-Identifier: GPL-3.0-or-later
     <string id="statusPairedFmt">Jumelé :</string>
     <string id="menuForgetPairing">Oublier le jumelage</string>
     <string id="hintPressSelectToPlay">Appuyez sur Sélection pour lire</string>
-    <string id="hintCheckWebUi">Statut de synchro : voir le web</string>
+    <string id="statusSyncedFmt">Synchro $1$</string>
+    <string id="statusNotSyncedYet">Pas encore synchronisé</string>
+    <string id="statusTracksFmt">$1$ morceaux</string>
+    <string id="statusOneTrack">1 morceau</string>
+    <string id="settingMinSyncGapTitle">Délai minimum entre deux synchros</string>
+    <string id="settingMinSyncGapPrompt">Une synchro moins de ce délai après la dernière réussie s'arrête aussitôt, y compris celle lancée depuis l'invite de Garmin. Choisissez Aucun pour que chaque synchro lancée ait lieu.</string>
+    <string id="settingMinSyncGapNone">Aucun : à chaque occasion</string>
+    <string id="settingMinSyncGap1">1 heure</string>
+    <string id="settingMinSyncGap3">3 heures</string>
+    <string id="settingMinSyncGap6">6 heures</string>
+    <string id="settingMinSyncGap12">12 heures</string>
+    <string id="settingMinSyncGap24">24 heures</string>
     <string id="errInvalidCode">Code invalide ou expiré</string>
     <string id="errNetwork">Erreur réseau</string>
     <string id="errNotConfigured">Non configuré</string>
+    <string id="errSync">Erreur de synchro</string>
+    <string id="errUnauthorized">Révoqué : saisissez un nouveau code</string>
+    <string id="errWatchFull">Mémoire de la montre pleine</string>
+    <string id="errNeedsHttps">Le serveur doit être en https://</string>
+    <string id="errTooLarge">Un titre était trop gros</string>
+    <string id="errNeedsMp3">Activez le MP3 dans l'interface web</string>
   </strings>
 </resources>

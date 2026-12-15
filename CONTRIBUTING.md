@@ -9,12 +9,13 @@ SPDX-License-Identifier: GPL-3.0-or-later
 This is the Garmin client of Trobar — the contribution guidelines, issue
 tracker conventions, and dev-environment notes live in the main server
 repository's `CONTRIBUTING.md` and `docs/`. Short version: open an issue
-before large PRs, `dev/verify.sh` must pass, contributions are
-`GPL-3.0-or-later` like the client itself.
+before large PRs, AI-assisted patches are fine if you say so in the PR,
+`dev/verify.sh` must pass, contributions are `GPL-3.0-or-later` like the
+client itself.
 
 Public issues and PRs live here on GitHub.
 
-Contributing a translation? See [Translating Trobar](https://missing-foss.github.io/trobar-server/project/translations/).
+Contributing a translation? See [Translating Trobar](https://missing-foss.org/trobar-server/project/translations/).
 
 ## Running the unit tests
 
@@ -43,10 +44,7 @@ binary fails in the dynamic loader. `dev/run-tests.sh` detects this and
 re-runs the simulator inside an `ubuntu:22.04` container against your own
 SDK and device data — you need docker, but nothing else. On 22.04 it runs
 the simulator directly. If neither works it exits 2 and `dev/verify.sh`
-reports a skip — locally that's fine, but CI treats exit 2 as a failure:
-everything the script needs is installed by the steps before it, so a skip
-on a runner means that setup broke rather than that the suite is
-unavailable.
+reports a skip.
 
 The container installs its dependencies on every run, which costs about 40
 seconds. If you run the tests often, bake them into an image once and point
@@ -63,7 +61,7 @@ variables, and you rarely need more than the first:
 
 | Variable | What it pins | Who sets it |
 |---|---|---|
-| `TROBAR_CIQ_IMAGE` | an already-built image to run in | `ci.yml`, to a digest |
+| `TROBAR_CIQ_IMAGE` | an already-built image to run in | you, after `--build-image` |
 | `TROBAR_CIQ_BASE` | the base to run in *and* to bake `--build-image` from | you, if you want a reproducible prebaked image |
 
 Left alone, both default to the `ubuntu:22.04` tag, which is what you want
@@ -103,9 +101,10 @@ commit rather than your own. Your pull request is closed with a note
 crediting you when the change lands. Keep changes focused — a small pull
 request with a clear rationale is much easier to take than a large one.
 
-CI here runs source checks only, so a pull request from a fork gets exactly
-the same result as any other. The device compile and the simulator tests run
-**only** in `dev/verify.sh` — please run it locally before opening a pull
-request.
+The public CI runs source checks only, so a pull request from a fork gets
+exactly the same result as any other. The device compile and the simulator
+tests run in the project's own CI, which has the SDK, once a change is taken
+in; before that, `dev/verify.sh` is the only place you can see them — please
+run it locally before opening a pull request.
 
 Security issues: not in the public tracker — missing_foss@etik.com.

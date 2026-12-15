@@ -5,9 +5,9 @@ using Toybox.Lang;
 using Toybox.Media;
 using Toybox.Application.Storage;
 
-// Playback navigation over PLAY_ORDER/CONTENT_MAP.
+// Playback navigation over PLAY_ORDER and the content store.
 //
-// These tests deliberately never seed a CONTENT_MAP entry for a track they
+// These tests deliberately never seed a content entry for a track they
 // then navigate onto, so _contentAt always returns before reaching
 // Media.getCachedContentObj — the cache holds nothing in a unit-test run,
 // and asking it for a made-up id is not a thing this suite should depend
@@ -121,7 +121,8 @@ function testPlaybackProfileOffersNextAndPrevious(logger as Test.Logger) as Lang
     TestSupport.resetStorage();
     var it = new TrobarContentIterator();
 
-    var profile = it.getPlaybackProfile();
+    // The parent declares PlaybackProfile or Null; this class always builds one.
+    var profile = it.getPlaybackProfile() as Media.PlaybackProfile;
     // The watch draws its transport controls from this list, so assert the
     // controls themselves: a size check alone stays green if NEXT is
     // swapped for something else and the user quietly loses the ability to

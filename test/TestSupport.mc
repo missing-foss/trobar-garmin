@@ -30,14 +30,28 @@ module TestSupport {
     function resetStorage() as Void {
         Properties.setValue("serverUrl", "");
         Properties.setValue("enrollCode", "");
-        Storage.deleteValue(TrobarStorageKeys.DEVICE_TOKEN);
-        Storage.deleteValue(TrobarStorageKeys.DEVICE_ID);
-        Storage.deleteValue(TrobarStorageKeys.DEVICE_NAME);
-        Storage.deleteValue(TrobarStorageKeys.LAST_PAIRING_STATUS);
-        Storage.deleteValue(TrobarStorageKeys.CONTENT_MAP);
-        Storage.deleteValue(TrobarStorageKeys.PLAY_ORDER);
-        Storage.deleteValue(TrobarStorageKeys.LAST_SYNC_STATUS);
-        Storage.deleteValue(TrobarStorageKeys.LAST_SYNC_AT);
+        TrobarDiag._useMedia = null;
+        Properties.setValue("albumCovers", true);
+        Properties.setValue("coverSize", 90);
+        TrobarCovers.requester = null;
+        TrobarCovers.listWriter = null;
+        TrobarCovers.albumArtSetter = null;
+        // The cover logic is tested as on a watch that shows covers; the
+        // fenix 5 Plus build itself has them off (TrobarCoversDiagTest).
+        TrobarCovers.supportedOverride = true;
+        TrobarDiag.logged = [] as Lang.Array<Lang.String>;
+        TrobarCovers.stop();
+        // Every key, the per-track content keys included: there is no list
+        // of those to delete them by.
+        Storage.clearValues();
+        TrobarContentStore.copyWriter = null;
+    }
+
+    // One album of the changes answer's `covers` (trobar-garmin#54), in the
+    // server's shape: a key, the watch's track ids in it, a signed address.
+    function coverAlbum(key as Lang.String, trackIds as Lang.Array) as Lang.Dictionary {
+        return {"key" => key, "track_ids" => trackIds,
+                "url" => "/api/device/cover/" + trackIds[0] + "?sig=" + key};
     }
 
     // A /api/device/changes entry, in the wire shape the server actually
@@ -47,15 +61,25 @@ module TestSupport {
         return {"track_id" => trackId, "relative_path" => relativePath};
     }
 
-    // Seeds CONTENT_MAP as though each of these track ids had downloaded
-    // successfully. The content id's actual value is opaque to everything
-    // under test here — only its presence matters — so the track id doubles
-    // as one.
+    // Seeds the content store as though each of these track ids had
+    // downloaded successfully. The content id's actual value is opaque to
+    // everything under test here — only its presence matters — so the track
+    // id doubles as one.
     function seedContentMap(trackIds as Lang.Array) as Void {
+        for (var i = 0; i < trackIds.size(); i++) {
+            var id = trackIds[i] as Lang.Number;
+            TrobarContentStore.setContentId(id, id);
+        }
+    }
+
+    // The store as an older release left it: one CONTENT_MAP dictionary,
+    // keyed by the track id as a string. Content id = track id + 1000, so a
+    // value copied to the wrong key shows.
+    function seedLegacyContentMap(trackIds as Lang.Array) as Void {
         var map = {} as Lang.Dictionary;
         for (var i = 0; i < trackIds.size(); i++) {
             var id = trackIds[i] as Lang.Number;
-            map[id.toString()] = id;
+            map[id.toString()] = id + 1000;
         }
         Storage.setValue(TrobarStorageKeys.CONTENT_MAP, map as Storage.ValueType);
     }

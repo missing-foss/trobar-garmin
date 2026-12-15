@@ -1,0 +1,12 @@
+<!--
+SPDX-FileCopyrightText: 2026 missing-foss
+SPDX-License-Identifier: GPL-3.0-or-later
+
+fenix 5 Plus: with Communications.SyncDelegate its sync screen stays at 0%
+and never says "completed"; with the older Media.SyncDelegate it goes
+0 -> 33 -> 66 -> 100% and completes (measured on a watch, 2026-11-11). See
+resources/sync.xml.
+-->
+<resources>
+  <jsonData id="useMediaSyncDelegate">true</jsonData>
+</resources>

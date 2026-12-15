@@ -1,0 +1,12 @@
+<!--
+SPDX-FileCopyrightText: 2026 missing-foss
+SPDX-License-Identifier: GPL-3.0-or-later
+
+Which system sync interface the app gives a watch: the newer
+Communications.SyncDelegate unless this flag is set. A watch whose sync
+screen needs the older Media.SyncDelegate gets its own resources-<device>/
+folder setting it to true, after a test on that watch shows it does.
+-->
+<resources>
+  <jsonData id="useMediaSyncDelegate">false</jsonData>
+</resources>

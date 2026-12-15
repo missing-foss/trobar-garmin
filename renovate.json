@@ -1,0 +1,30 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": [
+    "Version bumps for the pins nobody would otherwise refresh: here, only the workflow actions. The Connect IQ app itself has no package manager, and the binaries the workflows download (gitleaks and the like) are pinned by checksum in the workflow, which Renovate does not parse.",
+    "Renovate opens one pull request per group, weekly, and stops; review, CI and the merge desk take it from there like any other.",
+    "minimumReleaseAge is the cool-down: nothing younger than three days is proposed.",
+    "reviewers and assignees: every pull request Renovate opens asks reviewer-bot for a review and is assigned to trobar-bot, who owns this repository and, when one arrives red, adds by hand what Renovate cannot."
+  ],
+  "extends": ["config:recommended"],
+  "timezone": "Europe/Zurich",
+  "schedule": ["* 0-5 * * 3"],
+  "minimumReleaseAge": "3 days",
+  "minimumReleaseAgeBehaviour": "timestamp-optional",
+  "enabledManagers": ["github-actions"],
+  "pinDigests": true,
+  "automerge": false,
+  "reviewers": ["reviewer-bot"],
+  "assignees": ["trobar-bot"],
+  "rebaseWhen": "behind-base-branch",
+  "packageRules": [
+    {"matchManagers": ["github-actions"], "groupName": "workflow actions"},
+    {
+      "description": "Workflows outside .github run on the forge's runner, which is not GitHub: a newer action major can need a newer node than it has. Digest refreshes only there.",
+      "matchManagers": ["github-actions"],
+      "matchFileNames": ["!.github/workflows/**"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    }
+  ]
+}

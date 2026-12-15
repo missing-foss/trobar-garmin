@@ -3,6 +3,7 @@
 using Toybox.Test;
 using Toybox.Lang;
 using Toybox.Application.Storage;
+using Toybox.Time;
 
 // Status text and the can-we-play predicate.
 //
@@ -76,5 +77,50 @@ function testSyncPointerTextOnlyWhenPaired(logger as Test.Logger) as Lang.Boolea
 
     Storage.setValue(TrobarStorageKeys.DEVICE_TOKEN, "tok");
     Test.assert(TrobarStatus.syncPointerText().length() > 0);
+    return true;
+}
+
+// trobar-garmin#24: what the status screen says about syncs.
+(:test)
+function testSyncTextSaysWhen(logger as Test.Logger) as Lang.Boolean {
+    TestSupport.resetStorage();
+    var now = Time.now().value();
+    var never = TrobarStatus.syncText(now);
+    Test.assert(never.length() > 0);
+
+    Storage.setValue(TrobarStorageKeys.LAST_SYNC_OK_AT, now);
+    var today = TrobarStatus.syncText(now);
+    Test.assert(!today.equals(never));
+
+    // An earlier day shows the date too, so it is longer than today's.
+    Storage.setValue(TrobarStorageKeys.LAST_SYNC_OK_AT, now - 3 * 86400);
+    var earlier = TrobarStatus.syncText(now);
+    Test.assert(earlier.length() > today.length());
+
+    // The count is a block of its own (trobar-garmin#24): never in this one,
+    // where a wrapping date could push it off the screen.
+    Storage.setValue(TrobarStorageKeys.TRACK_COUNT, 142);
+    Test.assert(TrobarStatus.syncText(now).find("142") == null);
+    return true;
+}
+
+(:test)
+function testTrackCountTextOnlyWhenPairedAndCounted(logger as Test.Logger) as Lang.Boolean {
+    TestSupport.resetStorage();
+    Storage.setValue(TrobarStorageKeys.TRACK_COUNT, 142);
+    Test.assertEqual(TrobarStatus.trackCountText().length() as Lang.Object, 0);  // not paired
+
+    Storage.setValue(TrobarStorageKeys.DEVICE_TOKEN, "tok");
+    var many = TrobarStatus.trackCountText();
+    Test.assert(many.find("142") != null);
+    Test.assert(many.find("\n") == null);
+
+    Storage.setValue(TrobarStorageKeys.TRACK_COUNT, 1);
+    var one = TrobarStatus.trackCountText();
+    Test.assert(one.find("1") != null);
+    Test.assert(!one.equals(many));
+
+    Storage.deleteValue(TrobarStorageKeys.TRACK_COUNT);
+    Test.assertEqual(TrobarStatus.trackCountText().length() as Lang.Object, 0);  // not synced yet
     return true;
 }

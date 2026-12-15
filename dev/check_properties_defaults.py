@@ -19,6 +19,8 @@ from pathlib import Path
 
 PROPERTIES = Path(__file__).resolve().parent.parent / "resources/properties.xml"
 CHECKED_IDS = ("serverUrl", "enrollCode")
+# Numeric properties that must ship at 0. None at the moment.
+ZERO_IDS: tuple[str, ...] = ()
 
 
 def main() -> int:
@@ -29,6 +31,8 @@ def main() -> int:
         value = (prop.text or "").strip()
         if prop_id in CHECKED_IDS and value:
             problems.append(f"{prop_id!r} has a non-empty default: {value!r}")
+        if prop_id in ZERO_IDS and value != "0":
+            problems.append(f"{prop_id!r} is not 0 by default: {value!r}")
 
     if problems:
         print(f"{PROPERTIES}: {len(problems)} baked-in test value(s) found:")
@@ -36,7 +40,12 @@ def main() -> int:
             print(f"  {p}")
         return 1
 
-    print(f"{PROPERTIES}: ok ({len(CHECKED_IDS)} properties checked, all empty)")
+    found = {prop.get("id") for prop in tree.getroot().iter("property")}
+    missing = [i for i in CHECKED_IDS + ZERO_IDS if i not in found]
+    if missing:
+        print(f"{PROPERTIES}: checked properties missing: {missing}")
+        return 1
+    print(f"{PROPERTIES}: ok ({len(CHECKED_IDS)} empty, {len(ZERO_IDS)} at 0 by default)")
     return 0
 
 
